@@ -1,10 +1,10 @@
 ################################################################################
-# GitLab CI for the Varbase API module.
+# GitLab CI for the Varbase API module (9.3.x line - Drupal 12 only).
 #
 # Two halves:
 #   1. The standard Drupal CI validation jobs (composer-lint, cspell, eslint,
 #      phpcs, phpstan, phpunit) provided by the drupalci templates. phpunit
-#      runs the module's tests/src Kernel + Functional tests on Drupal ~11.3.
+#      runs the module's tests/src Kernel + Functional tests on Drupal 12.
 #   2. A varbase-e2e BDD browser-test job (Playwright + Cucumber-js) that runs
 #      the tests/features/drupal/** suite against a freshly installed Drupal
 #      Standard site provisioned by the tests/varbase_api_test recipe (which
@@ -40,8 +40,16 @@ composer-lint:
   allow_failure: false
 cspell:
   allow_failure: false
+# Drupal 12 core runs ESLint 10 (flat config); the template job still passes
+# eslintrc-only flags, so lint with the project's eslint.config.mjs.
 eslint:
   allow_failure: false
+  script:
+    - !reference [.get-node-modules]
+    - cd $DRUPAL_PROJECT_FOLDER
+    - touch $CI_PROJECT_DIR/_eslint.patch
+    - $CI_PROJECT_DIR/$_WEB_ROOT/core/node_modules/.bin/eslint --version
+    - $CI_PROJECT_DIR/$_WEB_ROOT/core/node_modules/.bin/eslint --no-error-on-unmatched-pattern $_ESLINT_EXTRA .
 phpcs:
   allow_failure: false
 phpstan:
@@ -95,17 +103,27 @@ varbase-e2e-test:
     expire_in: 7 days
   before_script:
     - !reference [.fragments, web_db]
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT site:install standard
-        --db-url=$SIMPLETEST_DB --account-name=webmaster --account-pass=dD.123123ddd
-        --site-name="Varbase API Test" -y
+    # CI-only: contrib without a Drupal 12 release comes in through the
+    # lenient plugin; let the test site enable it on Drupal 12.
+    - |
+      find "$CI_PROJECT_DIR/$_WEB_ROOT/modules/contrib" -name '*.info.yml' | while read -r f; do
+        if grep -q '^core_version_requirement:' "$f"; then
+          sed -i -E "s/^core_version_requirement:.*/core_version_requirement: '>=11'/" "$f"
+        else
+          echo "core_version_requirement: '>=11'" >> "$f"
+        fi
+      done
+    - php $CI_PROJECT_DIR/vendor/bin/dr install standard --password=dD.123123ddd --site-name="Varbase API Test"
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '$u = \Drupal\user\Entity\User::load(1); $u->setUsername("webmaster"); $u->save();'
     # varbase_api grants perms to the Varbase site_admin role, which Standard
     # does not ship; create it before the recipe applies (recipes validate
     # config as a whole, so a role created inside the same recipe tree is too
     # late for a nested recipe's grantPermissions action).
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create site_admin 'Site admin' || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php 'if (!\Drupal\user\Entity\Role::load("site_admin")) { \Drupal\user\Entity\Role::create(["id" => "site_admin", "label" => "Site admin"])->save(); }' || true
     # Provision Varbase API and its permissions through the test recipe.
     - php $CI_PROJECT_DIR/vendor/bin/dr recipe $CI_PROJECT_DIR/tests/varbase_api_test
-    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - php $CI_PROJECT_DIR/vendor/bin/dr cache:rebuild
+    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
     - !reference [.fragments, node_playwright]
   script:
     # cucumber.js loads only tests/features/drupal/**. Disable varbase-e2e's auto
@@ -129,9 +147,11 @@ varbase-e2e-test:
 # Allow the Varbase stack Composer plugins in the CI build (allow-plugins lives in varbase_project, not modules).
 composer:
   variables:
-    # Test on the current Drupal 11.4 release (11.4.8 is the first with the Twig 3.30 fix #3625969); pinned templates ref $CORE_STABLE is still 11.3.
-    DRUPAL_CORE: "11.4.9"
+    # Drupal 12 only.
+    DRUPAL_CORE: "12.0.1"
     IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
+    # Contrib with no Drupal 12 release yet; drop each one once it allows ^12.
+    _LENIENT_ALLOW_LIST: "consumers,jsonapi_extras,openapi,openapi_jsonapi,openapi_rest,openapi_ui,openapi_ui_redoc,openapi_ui_swagger,restui,schema_metatag,schemata,schemata_json_schema,simple_oauth"
   before_script:
     - composer config --no-plugins allow-plugins.composer/installers true || true
     - composer config --no-plugins allow-plugins.cweagans/composer-patches true || true
@@ -143,7 +163,7 @@ composer:
     - composer config --no-plugins allow-plugins.php-http/discovery true || true
     - composer config --no-plugins allow-plugins.tbachert/spi true || true
     - composer config --no-plugins allow-plugins.vardot/varbase-patches true || true
-    - composer require --no-update vardot/varbase-patches:9.2.x-dev
+    - composer require --no-update vardot/varbase-patches:9.3.x-dev
 
 stylelint:
   variables:

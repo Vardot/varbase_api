@@ -13,6 +13,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
 use Drupal\Tests\UnitTestCase;
 use Drupal\varbase_api\Hook\VarbaseApiHooks;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Unit tests for the Varbase API object-oriented hooks.
@@ -21,29 +22,29 @@ use Drupal\varbase_api\Hook\VarbaseApiHooks;
  * (tests/features/drupal). These PHP tests only exercise unit-testable logic.
  *
  * @coversDefaultClass \Drupal\varbase_api\Hook\VarbaseApiHooks
- * @group varbase_api
  */
+#[Group('varbase_api')]
 class VarbaseApiHooksTest extends UnitTestCase {
 
   /**
-   * Builds the hook service with mocked dependencies.
+   * Builds the hook service with stubbed dependencies.
    *
    * @param \Drupal\Core\Session\AccountProxyInterface $current_user
-   *   The current user mock to inject.
+   *   The current user stub to inject.
    *
    * @return \Drupal\varbase_api\Hook\VarbaseApiHooks
    *   The hook service under test.
    */
   protected function buildHooks(AccountProxyInterface $current_user): VarbaseApiHooks {
     return new VarbaseApiHooks(
-      $this->createMock(ConfigFactoryInterface::class),
-      $this->createMock(RouteBuilderInterface::class),
-      $this->createMock(RouteProviderInterface::class),
-      $this->createMock(ConfigInstallerInterface::class),
+      $this->createStub(ConfigFactoryInterface::class),
+      $this->createStub(RouteBuilderInterface::class),
+      $this->createStub(RouteProviderInterface::class),
+      $this->createStub(ConfigInstallerInterface::class),
       $current_user,
-      $this->createMock(ResourceTypeRepositoryInterface::class),
-      $this->createMock(EntityTypeManagerInterface::class),
-      $this->createMock(LoggerChannelFactoryInterface::class),
+      $this->createStub(ResourceTypeRepositoryInterface::class),
+      $this->createStub(EntityTypeManagerInterface::class),
+      $this->createStub(LoggerChannelFactoryInterface::class),
     );
   }
 
@@ -53,11 +54,11 @@ class VarbaseApiHooksTest extends UnitTestCase {
    * @covers ::entityOperation
    */
   public function testEntityOperationReturnsNoOperationsWithoutPermissions(): void {
-    $current_user = $this->createMock(AccountProxyInterface::class);
+    $current_user = $this->createStub(AccountProxyInterface::class);
     $current_user->method('hasPermission')->willReturn(FALSE);
 
     $hooks = $this->buildHooks($current_user);
-    $entity = $this->createMock(EntityInterface::class);
+    $entity = $this->createStub(EntityInterface::class);
 
     $this->assertSame([], $hooks->entityOperation($entity));
   }
