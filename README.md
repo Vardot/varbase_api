@@ -1,5 +1,7 @@
 # Varbase API
 
+> **10.2.x is the Drupal 12 line** (`10.2.x-dev`, no release yet). It supports Drupal 12 only. Drupal 11 sites update to 10.1.x first, upgrade to Drupal 12, then move to 10.2.x.
+
 A JSON:API implementation with authentication and authorization that allows
  for easy ingestion of content by other applications.
 
