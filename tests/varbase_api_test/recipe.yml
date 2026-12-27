@@ -4,5 +4,6 @@ type: 'Testing'
 install:
   - node
   - text
+  - text_with_summary
   - field
   - varbase_api
